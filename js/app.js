@@ -19,6 +19,11 @@
     heroTitle: 'Merhaba!\nМир ближе, чем кажется.',
     heroText: 'Один язык. Тысячи возможностей.\nНачни с нескольких слов сегодня.',
     accent: '#e5385a',
+    bg: '#12090c',
+    panel: '#1b1116',
+    text: '#f4ecef',
+    heroImage: '',
+    radius: 16,
     dailyGoal: 10
   };
 
@@ -79,7 +84,12 @@
     $('#siteSub').textContent = s.sub;
     $('#heroKicker').textContent = s.kicker;
     $('#brandName').innerHTML = esc(s.brand) + '<span class="dot">.</span>';
-    document.documentElement.style.setProperty('--accent', s.accent || DEFAULT_SETTINGS.accent);
+    const root = document.documentElement.style;
+    root.setProperty('--accent', s.accent || DEFAULT_SETTINGS.accent);
+    root.setProperty('--bg', s.bg || DEFAULT_SETTINGS.bg);
+    root.setProperty('--panel', s.panel || DEFAULT_SETTINGS.panel);
+    root.setProperty('--text', s.text || DEFAULT_SETTINGS.text);
+    if (s.radius) root.setProperty('--radius', s.radius + 'px');
     document.title = s.brand + ' — ' + s.title;
   }
 
@@ -133,7 +143,8 @@
     }).join('');
 
     $('#view').innerHTML = `
-      <div class="hero">
+      <div class="hero ${S.settings.heroImage ? 'with-img' : ''}">
+        ${S.settings.heroImage ? `<img class="hero-img" src="${esc(S.settings.heroImage)}" alt="">` : ''}
         <div class="hk">${esc(S.settings.heroKicker)}</div>
         <h2>${esc(S.settings.heroTitle).replace(/\n/g, '<br>')}</h2>
         <p>${esc(S.settings.heroText).replace(/\n/g, '<br>')}</p>
@@ -216,7 +227,8 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <button class="btn ghost sm" onclick="speakWord()" title="Послушать">🔊</button>
         <div style="text-align:center;flex:1"><div class="tword">${esc(w.tr)}</div>
-          ${st.ok >= 3 ? `<div class="ttrans">${esc(w.trn || '')}</div>` : `<div class="ttrans small">транскрипция появится на 4-м шаге</div>`}</div>
+          <div class="ttrans">[${esc(w.trn || '')}]</div>
+          ${st.ok >= 4 ? `<div class="small">шаг ${st.ok + 1} из 5 — почти выучено</div>` : ''}</div>
         <button class="btn ghost sm" onclick="showHint()" title="Подсказка">💡</button>
       </div>
       <div class="answers" id="answers">
@@ -440,8 +452,24 @@
         <div class="form-row">
           <div class="field"><label>Надпись сверху</label><input id="st_kicker" value="${esc(s.kicker)}"></div>
           <div class="field"><label>Акцентный цвет</label><input id="st_accent" type="color" value="${esc(s.accent || '#e5385a')}" style="height:44px"></div>
+          <div class="field"><label>Фон сайта</label><input id="st_bg" type="color" value="${esc(s.bg || '#12090c')}" style="height:44px"></div>
+          <div class="field"><label>Цвет панелей</label><input id="st_panel" type="color" value="${esc(s.panel || '#1b1116')}" style="height:44px"></div>
+          <div class="field"><label>Цвет текста</label><input id="st_text" type="color" value="${esc(s.text || '#f4ecef')}" style="height:44px"></div>
+          <div class="field"><label>Скругление углов (px)</label><input id="st_radius" type="number" min="0" max="40" value="${esc(s.radius || 16)}"></div>
           <div class="field"><label>План слов в день</label><input id="st_goal" type="number" min="1" value="${esc(s.dailyGoal || 10)}"></div>
         </div>
+        <div class="form-row">
+          <div class="field"><label>Картинка баннера (jpg/png, до 2 МБ)</label><input id="st_img" type="file" accept="image/*" onchange="pickHeroImage(this)"></div>
+          <div class="field"><label>Готовые темы</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn ghost sm" onclick="applyPreset('dark')">Тёмно-красная</button>
+              <button class="btn ghost sm" onclick="applyPreset('night')">Ночная синяя</button>
+              <button class="btn ghost sm" onclick="applyPreset('light')">Светлая</button>
+              <button class="btn ghost sm" onclick="applyPreset('forest')">Зелёная</button>
+            </div>
+          </div>
+        </div>
+        ${s.heroImage ? `<div class="small" style="margin-bottom:10px">Картинка баннера выбрана · <button class="btn ghost sm" onclick="clearHeroImage()">Убрать картинку</button></div>` : ''}
         <div class="form-row">
           <div class="field"><label>Заголовок экрана «Уроки»</label><input id="st_lt" value="${esc(s.lessonTitle || '')}" placeholder="Практика предложений"></div>
           <div class="field"><label>Текст экрана «Уроки»</label><input id="st_lx" value="${esc(s.lessonText || '')}" placeholder="Собери предложение из слов..."></div>
@@ -511,12 +539,32 @@
     const g = v => document.getElementById(v) ? document.getElementById(v).value : '';
     S.settings = Object.assign(S.settings, {
       brand: g('st_brand'), title: g('st_title'), sub: g('st_sub'), kicker: g('st_kicker'),
-      accent: g('st_accent'), dailyGoal: parseInt(g('st_goal'), 10) || 10,
+      accent: g('st_accent'), bg: g('st_bg'), panel: g('st_panel'), text: g('st_text'),
+      radius: parseInt(g('st_radius'), 10) || 16, dailyGoal: parseInt(g('st_goal'), 10) || 10,
       lessonTitle: g('st_lt'), lessonText: g('st_lx'),
       heroTitle: g('st_ht'), heroText: g('st_hx')
     });
     S.plan.goal = S.settings.dailyGoal;
     save(); applySettings(); alert('Сохранено');
+  }
+  function pickHeroImage(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { alert('Картинка больше 2 МБ — выбери поменьше'); return; }
+    const r = new FileReader();
+    r.onload = () => { S.settings.heroImage = r.result; save(); applySettings(); renderHeroPreview(); alert('Картинка баннера добавлена — нажми «Сохранить настройки»'); };
+    r.readAsDataURL(f);
+  }
+  function clearHeroImage() { S.settings.heroImage = ''; save(); pageProfile(); }
+  function renderHeroPreview() { if (location.hash.indexOf('profile') >= 0) pageProfile(); }
+  function applyPreset(name) {
+    const P = {
+      dark: { accent: '#e5385a', bg: '#12090c', panel: '#1b1116', text: '#f4ecef' },
+      night: { accent: '#4c8dff', bg: '#0b1020', panel: '#141b2e', text: '#e8eefc' },
+      light: { accent: '#c22a4a', bg: '#f6f2f4', panel: '#ffffff', text: '#201418' },
+      forest: { accent: '#2fae7a', bg: '#0a1510', panel: '#112019', text: '#e6f3ec' }
+    };
+    Object.assign(S.settings, P[name] || P.dark);
+    save(); applySettings(); pageProfile();
   }
   function addWord() {
     const tr = $('#cw_tr').value.trim(), ru = $('#cw_ru').value.trim(), trn = $('#cw_trn').value.trim();
@@ -546,7 +594,8 @@
 
   /* ---------- экспорт наружу для inline-обработчиков ---------- */
   Object.assign(window, { answerWord, nextWord, showHint, speakWord, pickChip, clearAnswer, checkSentence, skipSentence, nextSentence,
-    saveSettings, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip });
+    saveSettings, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip,
+    pickHeroImage, clearHeroImage, applyPreset });
 
   /* ---------- теория ---------- */
   function pageTheory() {
@@ -567,6 +616,7 @@
       ${t.blocks.map(b => `<div class="panel pad" style="margin-bottom:14px">
         <h3 style="margin:0 0 8px;font-size:18px">${esc(b.h)}</h3>
         ${b.p.map(x => `<p style="margin:0 0 8px;line-height:1.55;color:#e6d6dc;font-size:15px">${esc(x)}</p>`).join('')}
+        ${b.table && b.table.length ? `<div class="tbl-wrap"><table class="tbl">${b.table.map((r, ri) => `<tr>${r.map(c => ri === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
         ${b.ex && b.ex.length ? `<div style="margin-top:10px">${b.ex.map(e => `<div class="row" style="border-bottom:1px solid var(--line)">
           <div><b>${esc(e[0])}</b> <span class="small">— ${esc(e[1])}</span></div><div class="small">${esc(e[2] || '')}</div></div>`).join('')}</div>` : ''}
       </div>`).join('')}

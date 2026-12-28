@@ -119,3 +119,12 @@ h3.sect{font-size:18px;margin:26px 0 12px}
   .top h1{font-size:26px}
   .strip{grid-template-columns:1fr}
 }
+/* таблицы теории */
+.tbl-wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th{text-align:left;padding:10px 12px;background:var(--panel-2);color:#fff;font-size:12px;letter-spacing:1px;text-transform:uppercase}
+.tbl td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
+.tbl td:first-child{font-weight:700;white-space:nowrap}
+/* баннер-картинка */
+.hero-img{width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin-bottom:14px;display:block}
+.hero.with-img:after{display:none}
