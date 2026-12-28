@@ -109,7 +109,7 @@
     const h = (location.hash || '#/slovar').replace(/^#\/?/, '');
     const [name, ...rest] = h.split('/');
     const fn = routes[name] || pageSlovar;
-    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === name || (name === 'trainWord' || name === 'sentence') && a.dataset.page === (name === 'sentence' ? 'lessons' : 'slovar')));
+    document.querySelectorAll('#nav a[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === name || (name === 'trainWord' || name === 'sentence') && a.dataset.page === (name === 'sentence' ? 'lessons' : 'slovar')));
     fn(rest);
     window.scrollTo(0, 0);
   }
