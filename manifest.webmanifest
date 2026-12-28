@@ -1,0 +1,9 @@
+{
+  "name": "lingua — Учить турецкий",
+  "short_name": "lingua",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#12090c",
+  "theme_color": "#12090c",
+  "icons": []
+}

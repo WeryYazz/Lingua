@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lingua — Учить турецкий</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12090c">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">L</span><span class="brand-name" id="brandName">lingua<span class="dot">.</span></span></div>
+    <div class="brand-sub">ПРОСТРАНСТВО ДЛЯ РОСТА</div>
+    <nav class="nav" id="nav">
+      <a href="#/slovar" data-page="slovar">📖 <span>Словарь</span></a>
+      <a href="#/lessons" data-page="lessons">🎓 <span>Уроки</span></a>
+      <a href="#/theory" data-page="theory">📘 <span>Теория</span></a>
+      <a href="#/stats" data-page="stats">📊 <span>Статистика</span></a>
+      <a href="#/mistakes" data-page="mistakes">↺ <span>Мои ошибки</span></a>
+      <a href="#/profile" data-page="profile">👤 <span>Профиль</span></a>
+    </nav>
+    <div class="side-card">
+      <div class="side-card-t">Маленькие шаги.<br>Большие перемены.</div>
+      <div class="side-card-s">Всего 10 минут в день<br>для твоего нового языка.</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="top-kicker" id="heroKicker">СЛОВО ЗА СЛОВОМ</div>
+      <h1 id="siteTitle">Учить турецкий</h1>
+      <p class="sub" id="siteSub">Не просто запоминай. Понимай и используй.</p>
+    </header>
+    <div id="view"></div>
+  </main>
+</div>
+<script src="js/data-words.js"></script>
+<script src="js/data-lessons.js"></script>
+<script src="js/data-theory.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
