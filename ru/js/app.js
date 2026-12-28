@@ -22,7 +22,8 @@
     panel: '#1b1116',
     text: '#f4ecef',
     radius: 16,
-    dailyGoal: 10
+    dailyGoal: 10,
+    bgImage: ''
   };
 
   function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -82,6 +83,8 @@
     root.setProperty('--panel', s.panel || DEFAULT_SETTINGS.panel);
     root.setProperty('--text', s.text || DEFAULT_SETTINGS.text);
     if (s.radius) root.setProperty('--radius', s.radius + 'px');
+    document.body.classList.toggle('has-bg-image', !!s.bgImage);
+    document.body.style.backgroundImage = s.bgImage ? `url("${s.bgImage}")` : '';
     document.title = s.brand + ' — ' + s.title;
   }
 
@@ -321,6 +324,10 @@
           </div>
         </div>
         <div class="form-row">
+          <div class="field"><label>Site arka planı (resim, 2 MB'a kadar)</label><input id="st_bgimg" type="file" accept="image/*" onchange="pickBgImage(this)"></div>
+        </div>
+        ${s.bgImage ? `<div class="small" style="margin-bottom:10px">Arka plan seçildi · <button class="btn ghost sm" onclick="clearBgImage()">Arka planı kaldır</button></div>` : ''}
+        <div class="form-row">
           <div class="field"><label>Banner başlığı (satır kırılabilir)</label><textarea id="st_ht">${esc(s.heroTitle)}</textarea></div>
           <div class="field"><label>Banner yazısı</label><textarea id="st_hx">${esc(s.heroText)}</textarea></div>
         </div>
@@ -361,6 +368,14 @@
     S.plan.goal = S.settings.dailyGoal;
     save(); applySettings(); alert('Kaydedildi');
   }
+  function pickBgImage(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { alert('Resim 2 MB\'tan büyük — daha küçüğünü seç'); return; }
+    const r = new FileReader();
+    r.onload = () => { S.settings.bgImage = r.result; save(); applySettings(); pageProfile(); alert('Arka plan eklendi ve kaydedildi'); };
+    r.readAsDataURL(f);
+  }
+  function clearBgImage() { S.settings.bgImage = ''; save(); applySettings(); pageProfile(); }
   function applyPreset(name) {
     const P = {
       dark: { accent: '#e5385a', bg: '#12090c', panel: '#1b1116', text: '#f4ecef' },
@@ -397,7 +412,7 @@
   }
 
   Object.assign(window, { answerWord, nextWord, showHint, speakWord, saveSettings, addWord, delWord,
-    exportData, importData, resetProgress, startToday, applyPreset });
+    exportData, importData, resetProgress, startToday, applyPreset, pickBgImage, clearBgImage });
 
   S = load(); applySettings(); route();
 })();

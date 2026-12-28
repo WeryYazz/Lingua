@@ -139,3 +139,11 @@ h3.sect{font-size:18px;margin:26px 0 12px}
 .nav a.sub small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
 .nav a.sub:hover small{color:var(--text)}
 @media (hover:none){.nav .submenu{display:flex}}
+a.brand{text-decoration:none;color:inherit}
+a.brand:hover .brand-name{color:var(--accent)}
+
+/* фон сайта картинкой (из настроек) */
+body.has-bg-image{background-size:cover;background-position:center;background-attachment:fixed;background-repeat:no-repeat}
+body.has-bg-image .sidebar{background:rgba(21,10,14,.78);backdrop-filter:blur(6px)}
+body.has-bg-image .main{background:rgba(12,6,9,.55)}
+body.has-bg-image .hero,body.has-bg-image .panel,body.has-bg-image .card,body.has-bg-image .stat{background-color:rgba(27,17,22,.82);backdrop-filter:blur(4px)}
