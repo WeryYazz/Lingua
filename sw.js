@@ -1,6 +1,6 @@
-const CACHE = 'lingua-shell-v3';
+const CACHE = 'lingua-shell-v4';
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/auth.js',
+  './', './index.html', './css/style.css', './js/app.js',
   './js/data-words.js', './js/data-lessons.js', './js/data-theory.js',
   './ru/index.html', './ru/css/style.css', './ru/js/app.js', './ru/js/data-ru.js',
   './manifest.webmanifest', './ru/manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon.ico'

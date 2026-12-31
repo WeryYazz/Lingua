@@ -9,7 +9,19 @@
   const LESSONS = window.LESSONS || [];
 
   const STORE_BASE = 'lingua_tr_v1';
-  function storeKey() { const u = window.AUTH && window.AUTH.current(); return u ? STORE_BASE + ':' + u.login : STORE_BASE; }
+  function migrateLegacyProfile() {
+    try {
+      if (!localStorage.getItem(STORE_BASE)) {
+        const auth = JSON.parse(localStorage.getItem('lingua_tr_auth_v1') || 'null');
+        const login = auth && (auth.session || Object.values(auth.users || {}).find(u => u.role === 'owner')?.login);
+        const legacy = login && localStorage.getItem(STORE_BASE + ':' + login);
+        if (legacy) localStorage.setItem(STORE_BASE, legacy);
+      }
+      localStorage.removeItem('lingua_tr_auth_v1');
+    } catch (e) {}
+  }
+  migrateLegacyProfile();
+  function storeKey() { return STORE_BASE; }
   const DEFAULT_SETTINGS = {
     brand: 'lingua',
     title: 'Учить турецкий',
@@ -49,8 +61,7 @@
       settings: Object.assign({}, DEFAULT_SETTINGS),
       plan: { date: todayStr(), goal: 10, done: 0 },
       lessonProgress: {}, // "lesson|block|n" -> {ok, tries}
-      lessonOverrides: {}, // "lesson|block" -> refreshed task set
-      friends: []         // [{login, learned, acc, streak, date}]
+      lessonOverrides: {} // "lesson|block" -> refreshed task set
     };
   }
   function save() { try { localStorage.setItem(storeKey(), JSON.stringify(S)); } catch (e) {} }
@@ -144,7 +155,6 @@
     stats: pageStats,
     mistakes: pageMistakes,
     profile: pageProfile,
-    friends: pageFriends,
     theory: (args) => (args && args[0] ? pageTheoryItem(args) : pageTheory()),
     learned: pageLearned,
     trainWord: pageTrainWord,
@@ -529,7 +539,7 @@
       <div style="margin-top:16px"><button class="btn ghost sm" onclick="clearMistakes()">Очистить список ошибок</button></div>`;
   }
 
-  /* ---------- Профиль / настройки / свои слова / экспорт ---------- */
+  /* ---------- Профиль / настройки / свои слова ---------- */
   function pageProfile() {
     const s = S.settings;
     const custom = S.custom || [];
@@ -537,12 +547,6 @@
       <h3 class="sect">Настройки вида</h3>
       <div class="panel pad">
         <div class="form-row">
-          <div class="field"><label>Название бренда</label><input id="st_brand" value="${esc(s.brand)}"></div>
-          <div class="field"><label>Заголовок</label><input id="st_title" value="${esc(s.title)}"></div>
-          <div class="field"><label>Подзаголовок</label><input id="st_sub" value="${esc(s.sub)}"></div>
-        </div>
-        <div class="form-row">
-          <div class="field"><label>Надпись сверху</label><input id="st_kicker" value="${esc(s.kicker)}"></div>
           <div class="field"><label>Акцентный цвет</label><input id="st_accent" type="color" value="${esc(s.accent || '#e5385a')}" style="height:44px"></div>
           <div class="field"><label>Фон сайта</label><input id="st_bg" type="color" value="${esc(s.bg || '#12090c')}" style="height:44px"></div>
           <div class="field"><label>Цвет панелей</label><input id="st_panel" type="color" value="${esc(s.panel || '#1b1116')}" style="height:44px"></div>
@@ -553,7 +557,6 @@
           <div class="field"><label>Размытие фона, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur ?? 6)}" oninput="updateAppearanceSetting('panelBlur',this.value)"></div>
         </div>
         <div class="form-row">
-          <div class="field"><label>Картинка баннера (jpg/png, до 2 МБ)</label><input id="st_img" type="file" accept="image/*" onchange="pickHeroImage(this)"></div>
           <div class="field"><label>Фон сайта (картинка, до 2 МБ)</label><input id="st_bgimg" type="file" accept="image/*" onchange="pickBgImage(this)"></div>
           <div class="field"><label>Готовые темы</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -564,16 +567,7 @@
             </div>
           </div>
         </div>
-        ${s.heroImage ? `<div class="small" style="margin-bottom:10px">Картинка баннера выбрана · <button class="btn ghost sm" onclick="clearHeroImage()">Убрать картинку</button></div>` : ''}
         ${s.bgImage ? `<div class="small" style="margin-bottom:10px">Фон сайта выбран · <button class="btn ghost sm" onclick="clearBgImage()">Убрать фон</button></div>` : ''}
-        <div class="form-row">
-          <div class="field"><label>Заголовок экрана «Уроки»</label><input id="st_lt" value="${esc(s.lessonTitle || '')}" placeholder="Практика предложений"></div>
-          <div class="field"><label>Текст экрана «Уроки»</label><input id="st_lx" value="${esc(s.lessonText || '')}" placeholder="Собери предложение из слов..."></div>
-        </div>
-        <div class="form-row">
-          <div class="field"><label>Заголовок баннера (можно с переносом строки)</label><textarea id="st_ht">${esc(s.heroTitle)}</textarea></div>
-          <div class="field"><label>Текст баннера</label><textarea id="st_hx">${esc(s.heroText)}</textarea></div>
-        </div>
         <button class="btn" onclick="saveSettings()">Сохранить настройки</button>
       </div>
 
@@ -594,103 +588,17 @@
       <h3 class="sect">Данные</h3>
       <div class="panel pad">
         <div class="row" style="border:none;padding:0;gap:10px;flex-wrap:wrap">
-          <button class="btn ghost sm" onclick="exportData()">Скачать резервную копию (JSON)</button>
-          <button class="btn ghost sm" onclick="document.getElementById('imp').click()">Загрузить копию</button>
-          <input id="imp" type="file" accept="application/json" style="display:none" onchange="importData(this)">
           <button class="btn ghost sm" onclick="resetProgress()">Сбросить прогресс</button>
         </div>
-        <div class="small" style="margin-top:12px">Всё хранится только в этом браузере (localStorage). Копия — чтобы перенести на другое устройство.</div>
+        <div class="small" style="margin-top:12px">Прогресс хранится только в этом браузере.</div>
       </div>
-
-      <h3 class="sect">Друзья</h3>
-      <div class="panel pad">
-        <div class="small" style="margin-bottom:10px">Сайт работает без сервера, поэтому друзья добавляются кодом: скопируй свой код и отправь другу, а его код вставь сюда.</div>
-        <div class="form-row">
-          <div class="field" style="flex:1"><label>Мой код прогресса</label><input id="fr_my" readonly value="${esc(myFriendCode())}"></div>
-          <button class="btn ghost sm" style="align-self:flex-end" onclick="copyFriendCode()">Скопировать</button>
-        </div>
-        <div class="form-row">
-          <div class="field" style="flex:1"><label>Код друга</label><input id="fr_code" placeholder="вставь сюда код друга"></div>
-          <button class="btn sm" style="align-self:flex-end" onclick="addFriend()">Добавить</button>
-        </div>
-        <div class="small" id="fr_msg"></div>
-        <div class="panel" style="border:none;margin-top:10px">${(S.friends || []).length ? S.friends.map((f, i) => `<div class="row"><div><b>${esc(f.login)}</b> <span class="small">${esc(f.date || '')}</span></div>
-          <div class="small" style="text-align:right">слов: ${f.learned} · ${f.acc}% · ${f.streak} дн. подряд <button class="btn ghost sm" style="margin-left:8px" onclick="delFriend(${i})">×</button></div></div>`).join('') : '<div class="empty">Друзей пока нет</div>'}</div>
-      </div>
-
-      <h3 class="sect">Аккаунт</h3>
-      <div class="panel pad" id="accPanel"></div>
     `;
-    renderAccount();
     $('#view').addEventListener('input', previewAppearance);
   }
-  function renderAccount() {
-    const el = document.getElementById('accPanel'); if (!el || !window.AUTH) return;
-    const u = window.AUTH.current();
-    if (!u) { el.innerHTML = '<div class="small">Ты не вошёл</div>'; return; }
-    const isOwner = window.AUTH.isOwner();
-    const us = window.AUTH.users();
-    el.innerHTML = `<div class="row" style="border:none;padding:0 0 10px"><div><b>${esc(u.login)}</b> <span class="small">· ${isOwner ? 'владелец' : 'пользователь'}</span></div>
-      <button class="btn ghost sm" onclick="window.AUTH.logout();location.reload()">Выйти</button></div>
-      <div class="form-row">
-        <div class="field"><label>Старый пароль</label><input id="cp_old" type="password"></div>
-        <div class="field"><label>Новый пароль</label><input id="cp_new" type="password"></div>
-        <button class="btn sm" style="align-self:flex-end" onclick="doChangePass()">Сменить пароль</button>
-      </div>
-      <div class="small" id="cp_msg"></div>
-      ${isOwner ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-        <div class="row" style="border:none;padding:0"><b>Пользователи сайта</b><span class="small">${us.length}</span></div>
-        <div class="small">Список аккаунтов, зарегистрированных в этом браузере</div>
-        ${us.map(x => `<div class="row"><div><b>${esc(x.login)}</b> <span class="small">${x.role === 'owner' ? '· владелец' : ''}</span></div>${x.login === u.login ? '' : `<button class="btn ghost sm" onclick="window.AUTH.removeUser('${esc(x.login)}');renderAccount()">Удалить</button>`}</div>`).join('')}
-      </div>` : ''}`;
-  }
-  async function doChangePass() {
-    const o = document.getElementById('cp_old').value, n = document.getElementById('cp_new').value;
-    const r = await window.AUTH.changePass(o, n);
-    document.getElementById('cp_msg').textContent = r.ok ? 'Пароль изменён' : (r.err || 'Ошибка');
-  }
-  Object.assign(window, { renderAccount, doChangePass, copyFriendCode, addFriend, delFriend });
-  /* ---------- друзья (обмен кодом прогресса) ---------- */
-  function myStats() {
-    const all = allWords();
-    return {
-      login: (window.AUTH && window.AUTH.current() ? window.AUTH.current().login : 'гость'),
-      learned: all.filter(mastered).length,
-      acc: S.stats.answered ? Math.round(S.stats.correct / S.stats.answered * 100) : 0,
-      streak: streakDays(),
-      date: todayStr()
-    };
-  }
-  function myFriendCode() {
-    try { return 'LNG1.' + btoa(unescape(encodeURIComponent(JSON.stringify(myStats())))); } catch (e) { return ''; }
-  }
-  function copyFriendCode() {
-    const el = document.getElementById('fr_my'); if (!el) return;
-    el.select(); try { document.execCommand('copy'); } catch (e) {}
-    if (navigator.clipboard) navigator.clipboard.writeText(el.value).catch(() => {});
-    const m = document.getElementById('fr_msg'); if (m) m.textContent = 'Код скопирован — отправь другу';
-  }
-  function addFriend() {
-    const raw = (document.getElementById('fr_code').value || '').trim();
-    const msg = document.getElementById('fr_msg');
-    if (!raw) { msg.textContent = 'Вставь код друга'; return; }
-    try {
-      const body = raw.replace(/^LNG1\./, '');
-      const d = JSON.parse(decodeURIComponent(escape(atob(body))));
-      if (!d || !d.login) throw new Error('bad');
-      S.friends = S.friends || [];
-      const i = S.friends.findIndex(f => f.login === d.login);
-      const rec = { login: String(d.login).slice(0, 40), learned: +d.learned || 0, acc: +d.acc || 0, streak: +d.streak || 0, date: String(d.date || '') };
-      if (i >= 0) S.friends[i] = rec; else S.friends.push(rec);
-      save(); pageProfile();
-    } catch (e) { msg.textContent = 'Не похоже на код друга — проверь, что скопировал целиком'; }
-  }
-  function delFriend(i) { S.friends.splice(i, 1); save(); pageProfile(); }
-  function pageFriends() { pageProfile(); }
 
   function previewAppearance() {
     const draft = Object.assign({}, S.settings);
-    const fields = { st_brand: 'brand', st_title: 'title', st_sub: 'sub', st_kicker: 'kicker', st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
+    const fields = { st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_goal: 'dailyGoal', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
     for (const [id, key] of Object.entries(fields)) {
       const el = document.getElementById(id);
       if (el) draft[key] = el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
@@ -702,24 +610,16 @@
   function saveSettings() {
     const g = v => document.getElementById(v) ? document.getElementById(v).value : '';
     S.settings = Object.assign(S.settings, {
-      brand: g('st_brand'), title: g('st_title'), sub: g('st_sub'), kicker: g('st_kicker'),
-      accent: g('st_accent'), bg: g('st_bg'), panel: g('st_panel'), text: g('st_text'),
-      radius: parseInt(g('st_radius'), 10) || 16, dailyGoal: parseInt(g('st_goal'), 10) || 10,
-      panelOpacity: parseInt(g('st_opacity'), 10) || 82, panelBlur: g('st_blur') === '' ? 6 : Number(g('st_blur')),
-      lessonTitle: g('st_lt'), lessonText: g('st_lx'),
-      heroTitle: g('st_ht'), heroText: g('st_hx')
+      accent: g('st_accent') || S.settings.accent, bg: g('st_bg') || S.settings.bg,
+      panel: g('st_panel') || S.settings.panel, text: g('st_text') || S.settings.text,
+      radius: g('st_radius') === '' ? S.settings.radius : Number(g('st_radius')),
+      dailyGoal: g('st_goal') === '' ? S.settings.dailyGoal : Number(g('st_goal')),
+      panelOpacity: g('st_opacity') === '' ? S.settings.panelOpacity : Number(g('st_opacity')),
+      panelBlur: g('st_blur') === '' ? S.settings.panelBlur : Number(g('st_blur'))
     });
     S.plan.goal = S.settings.dailyGoal;
     save(); applySettings(); alert('Сохранено');
   }
-  function pickHeroImage(input) {
-    const f = input.files && input.files[0]; if (!f) return;
-    if (f.size > 2 * 1024 * 1024) { alert('Картинка больше 2 МБ — выбери поменьше'); return; }
-    const r = new FileReader();
-    r.onload = () => { S.settings.heroImage = r.result; save(); applySettings(); renderHeroPreview(); alert('Картинка баннера добавлена — нажми «Сохранить настройки»'); };
-    r.readAsDataURL(f);
-  }
-  function clearHeroImage() { S.settings.heroImage = ''; save(); pageProfile(); }
   function pickBgImage(input) {
     const f = input.files && input.files[0]; if (!f) return;
     if (f.size > 2 * 1024 * 1024) { alert('Картинка больше 2 МБ — выбери поменьше'); return; }
@@ -728,7 +628,6 @@
     r.readAsDataURL(f);
   }
   function clearBgImage() { S.settings.bgImage = ''; save(); applySettings(); pageProfile(); }
-  function renderHeroPreview() { if (location.hash.indexOf('profile') >= 0) pageProfile(); }
   function applyPreset(name) {
     const P = {
       dark: { accent: '#e5385a', bg: '#12090c', panel: '#1b1116', text: '#f4ecef' },
@@ -746,17 +645,6 @@
     S.custom.push({ tr, ru, trn, note }); save(); pageProfile();
   }
   function delWord(i) { S.custom.splice(i, 1); save(); pageProfile(); }
-  function exportData() {
-    const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = 'lingua-tr-backup-' + todayStr() + '.json'; a.click();
-  }
-  function importData(input) {
-    const f = input.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => { try { S = Object.assign(blank(), JSON.parse(r.result)); save(); applySettings(); route(); alert('Загружено'); } catch (e) { alert('Не получилось прочитать файл'); } };
-    r.readAsText(f);
-  }
   function resetProgress() {
     if (!confirm('Сбросить весь прогресс по словам, урокам и статистику? Свои слова и настройки останутся.')) return;
     S.progress = {}; S.stats = { answered: 0, correct: 0, days: {}, sessions: 0 }; S.lessonProgress = {}; S.mistakes = {};
@@ -765,10 +653,9 @@
   }
   function clearMistakes() { S.mistakes = {}; save(); pageMistakes(); }
 
-  /* ---------- экспорт наружу для inline-обработчиков ---------- */
+  /* ---------- наружу для inline-обработчиков ---------- */
   Object.assign(window, { answerWord, nextWord, showHint, speakWord, pickChip, unpickChip, clearAnswer, checkSentence, skipSentence, nextSentence, resetLesson,
-    saveSettings, updateAppearanceSetting, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip,
-    pickHeroImage, clearHeroImage, pickBgImage, clearBgImage, applyPreset });
+    saveSettings, updateAppearanceSetting, addWord, delWord, resetProgress, clearMistakes, startToday, pickBgImage, clearBgImage, applyPreset });
 
   /* ---------- теория ---------- */
   function pageTheory() {
@@ -799,10 +686,6 @@
 
   /* ---------- старт ---------- */
   function boot() {
-    if (window.AUTH && (!window.AUTH.hasOwner() || !window.AUTH.current())) {
-      window.AUTH.loginScreen(() => { S = load(); applySettings(); route(); });
-      return;
-    }
     S = load(); applySettings(); route();
   }
   Object.assign(window, { pageTheory, pageTheoryItem, boot });

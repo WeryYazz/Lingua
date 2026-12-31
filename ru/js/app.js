@@ -333,12 +333,6 @@
       <h3 class="sect">Görünüm ayarları</h3>
       <div class="panel pad">
         <div class="form-row">
-          <div class="field"><label>Site adı</label><input id="st_brand" value="${esc(s.brand)}"></div>
-          <div class="field"><label>Başlık</label><input id="st_title" value="${esc(s.title)}"></div>
-          <div class="field"><label>Alt başlık</label><input id="st_sub" value="${esc(s.sub)}"></div>
-        </div>
-        <div class="form-row">
-          <div class="field"><label>Üst yazı</label><input id="st_kicker" value="${esc(s.kicker)}"></div>
           <div class="field"><label>Vurgu rengi</label><input id="st_accent" type="color" value="${esc(s.accent || '#e5385a')}" style="height:44px"></div>
           <div class="field"><label>Arka plan</label><input id="st_bg" type="color" value="${esc(s.bg || '#12090c')}" style="height:44px"></div>
           <div class="field"><label>Panel rengi</label><input id="st_panel" type="color" value="${esc(s.panel || '#1b1116')}" style="height:44px"></div>
@@ -362,10 +356,6 @@
           <div class="field"><label>Site arka planı (resim, 2 MB'a kadar)</label><input id="st_bgimg" type="file" accept="image/*" onchange="pickBgImage(this)"></div>
         </div>
         ${s.bgImage ? `<div class="small" style="margin-bottom:10px">Arka plan seçildi · <button class="btn ghost sm" onclick="clearBgImage()">Arka planı kaldır</button></div>` : ''}
-        <div class="form-row">
-          <div class="field"><label>Banner başlığı (satır kırılabilir)</label><textarea id="st_ht">${esc(s.heroTitle)}</textarea></div>
-          <div class="field"><label>Banner yazısı</label><textarea id="st_hx">${esc(s.heroText)}</textarea></div>
-        </div>
         <button class="btn" onclick="saveSettings()">Kaydet</button>
       </div>
 
@@ -384,19 +374,14 @@
 
       <h3 class="sect">Veriler</h3>
       <div class="panel pad">
-        <div class="row" style="border:none;padding:0;gap:10px;flex-wrap:wrap">
-          <button class="btn ghost sm" onclick="exportData()">Yedeği indir (JSON)</button>
-          <button class="btn ghost sm" onclick="document.getElementById('imp').click()">Yedeği yükle</button>
-          <input id="imp" type="file" accept="application/json" style="display:none" onchange="importData(this)">
-          <button class="btn ghost sm" onclick="resetProgress()">İlerlemeyi sıfırla</button>
-        </div>
-        <div class="small" style="margin-top:12px">Her şey yalnızca bu tarayıcıda saklanır (localStorage).</div>
+        <button class="btn ghost sm" onclick="resetProgress()">İlerlemeyi sıfırla</button>
+        <div class="small" style="margin-top:12px">İlerleme yalnızca bu tarayıcıda saklanır.</div>
       </div>`;
     $('#view').addEventListener('input', previewAppearance);
   }
   function previewAppearance() {
     const draft = Object.assign({}, S.settings);
-    const fields = { st_brand: 'brand', st_title: 'title', st_sub: 'sub', st_kicker: 'kicker', st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
+    const fields = { st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_goal: 'dailyGoal', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
     for (const [id, key] of Object.entries(fields)) {
       const el = document.getElementById(id);
       if (el) draft[key] = el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
@@ -408,11 +393,12 @@
   function saveSettings() {
     const g = v => document.getElementById(v) ? document.getElementById(v).value : '';
     S.settings = Object.assign(S.settings, {
-      brand: g('st_brand'), title: g('st_title'), sub: g('st_sub'), kicker: g('st_kicker'),
-      accent: g('st_accent'), bg: g('st_bg'), panel: g('st_panel'), text: g('st_text'),
-      radius: parseInt(g('st_radius'), 10) || 16, dailyGoal: parseInt(g('st_goal'), 10) || 10,
-      panelOpacity: parseInt(g('st_opacity'), 10) || 82, panelBlur: g('st_blur') === '' ? 6 : Number(g('st_blur')),
-      heroTitle: g('st_ht'), heroText: g('st_hx')
+      accent: g('st_accent') || S.settings.accent, bg: g('st_bg') || S.settings.bg,
+      panel: g('st_panel') || S.settings.panel, text: g('st_text') || S.settings.text,
+      radius: g('st_radius') === '' ? S.settings.radius : Number(g('st_radius')),
+      dailyGoal: g('st_goal') === '' ? S.settings.dailyGoal : Number(g('st_goal')),
+      panelOpacity: g('st_opacity') === '' ? S.settings.panelOpacity : Number(g('st_opacity')),
+      panelBlur: g('st_blur') === '' ? S.settings.panelBlur : Number(g('st_blur'))
     });
     S.plan.goal = S.settings.dailyGoal;
     save(); applySettings(); alert('Kaydedildi');
@@ -442,17 +428,6 @@
     S.custom.push({ ru, tr, lat, note }); save(); pageProfile();
   }
   function delWord(i) { S.custom.splice(i, 1); save(); pageProfile(); }
-  function exportData() {
-    const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = 'lingua-ru-' + todayStr() + '.json'; a.click();
-  }
-  function importData(input) {
-    const f = input.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => { try { S = Object.assign(blank(), JSON.parse(r.result)); save(); applySettings(); route(); alert('Yüklendi'); } catch (e) { alert('Dosya okunamadı'); } };
-    r.readAsText(f);
-  }
   function resetProgress() {
     if (!confirm('Kelime ilerlemesi ve istatistikler sıfırlansın mı? Kendi kelimelerin ve ayarlar kalır.')) return;
     S.progress = {}; S.stats = { answered: 0, correct: 0, days: {} }; S.mistakes = {};
@@ -461,7 +436,7 @@
   }
 
   Object.assign(window, { answerWord, nextWord, showHint, speakWord, saveSettings, updateAppearanceSetting, addWord, delWord,
-    exportData, importData, resetProgress, startToday, applyPreset, pickBgImage, clearBgImage });
+    resetProgress, startToday, applyPreset, pickBgImage, clearBgImage });
 
   S = load(); applySettings(); route();
 })();
