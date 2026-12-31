@@ -118,12 +118,12 @@
   }
 
   /* ---------- шапка/стиль ---------- */
-  function applySettings() {
-    const s = S.settings;
+  function applySettings(settings = S.settings) {
+    const s = settings;
     $('#siteTitle').textContent = s.title;
     $('#siteSub').textContent = s.sub;
     $('#heroKicker').textContent = s.kicker;
-    $('#brandName').innerHTML = esc(s.brand) + '<span class="dot">.</span>';
+    $('#brandName').textContent = s.brand;
     const root = document.documentElement.style;
     root.setProperty('--accent', s.accent || DEFAULT_SETTINGS.accent);
     root.setProperty('--bg', s.bg || DEFAULT_SETTINGS.bg);
@@ -152,6 +152,7 @@
   };
   function go(hash) { location.hash = hash; }
   function route() {
+    applySettings();
     const h = (location.hash || '#/slovar').replace(/^#\/?/, '');
     const [name, ...rest] = h.split('/');
     const fn = routes[name] || pageSlovar;
@@ -548,8 +549,8 @@
           <div class="field"><label>Цвет текста</label><input id="st_text" type="color" value="${esc(s.text || '#f4ecef')}" style="height:44px"></div>
           <div class="field"><label>Скругление углов (px)</label><input id="st_radius" type="number" min="0" max="40" value="${esc(s.radius || 16)}"></div>
           <div class="field"><label>План слов в день</label><input id="st_goal" type="number" min="1" value="${esc(s.dailyGoal || 10)}"></div>
-          <div class="field"><label>Прозрачность панелей, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
-          <div class="field"><label>Размытие фона, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur || 6)}"></div>
+          <div class="field"><label>Прозрачность панелей, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="updateAppearanceSetting('panelOpacity',this.value);document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
+          <div class="field"><label>Размытие фона, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur ?? 6)}" oninput="updateAppearanceSetting('panelBlur',this.value)"></div>
         </div>
         <div class="form-row">
           <div class="field"><label>Картинка баннера (jpg/png, до 2 МБ)</label><input id="st_img" type="file" accept="image/*" onchange="pickHeroImage(this)"></div>
@@ -621,6 +622,7 @@
       <div class="panel pad" id="accPanel"></div>
     `;
     renderAccount();
+    $('#view').addEventListener('input', previewAppearance);
   }
   function renderAccount() {
     const el = document.getElementById('accPanel'); if (!el || !window.AUTH) return;
@@ -638,25 +640,16 @@
       <div class="small" id="cp_msg"></div>
       ${isOwner ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
         <div class="row" style="border:none;padding:0"><b>Пользователи сайта</b><span class="small">${us.length}</span></div>
-        <div class="form-row"><div class="field"><label>Новый логин</label><input id="new_user_login" autocomplete="off"></div><div class="field"><label>Временный пароль</label><input id="new_user_pass" type="password" autocomplete="new-password"></div><button class="btn sm" style="align-self:flex-end" onclick="createSiteUser()">Добавить</button></div><div class="small" id="new_user_msg"></div>
+        <div class="small">Список аккаунтов, зарегистрированных в этом браузере</div>
         ${us.map(x => `<div class="row"><div><b>${esc(x.login)}</b> <span class="small">${x.role === 'owner' ? '· владелец' : ''}</span></div>${x.login === u.login ? '' : `<button class="btn ghost sm" onclick="window.AUTH.removeUser('${esc(x.login)}');renderAccount()">Удалить</button>`}</div>`).join('')}
       </div>` : ''}`;
   }
-  async function createSiteUser() {
-    const login = document.getElementById('new_user_login').value;
-    const pass = document.getElementById('new_user_pass').value;
-    const result = await window.AUTH.createUser(login, pass);
-    const msg = document.getElementById('new_user_msg');
-    msg.textContent = result.ok ? 'Аккаунт создан. Передай пользователю логин и пароль безопасным способом' : result.err;
-    if (result.ok) { document.getElementById('new_user_login').value = ''; document.getElementById('new_user_pass').value = ''; renderAccount(); }
-  }
-
   async function doChangePass() {
     const o = document.getElementById('cp_old').value, n = document.getElementById('cp_new').value;
     const r = await window.AUTH.changePass(o, n);
     document.getElementById('cp_msg').textContent = r.ok ? 'Пароль изменён' : (r.err || 'Ошибка');
   }
-  Object.assign(window, { renderAccount, doChangePass, createSiteUser, copyFriendCode, addFriend, delFriend });
+  Object.assign(window, { renderAccount, doChangePass, copyFriendCode, addFriend, delFriend });
   /* ---------- друзья (обмен кодом прогресса) ---------- */
   function myStats() {
     const all = allWords();
@@ -694,6 +687,17 @@
   }
   function delFriend(i) { S.friends.splice(i, 1); save(); pageProfile(); }
   function pageFriends() { pageProfile(); }
+
+  function previewAppearance() {
+    const draft = Object.assign({}, S.settings);
+    const fields = { st_brand: 'brand', st_title: 'title', st_sub: 'sub', st_kicker: 'kicker', st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
+    for (const [id, key] of Object.entries(fields)) {
+      const el = document.getElementById(id);
+      if (el) draft[key] = el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
+    }
+    applySettings(draft);
+  }
+  function updateAppearanceSetting() { previewAppearance(); }
 
   function saveSettings() {
     const g = v => document.getElementById(v) ? document.getElementById(v).value : '';
@@ -763,7 +767,7 @@
 
   /* ---------- экспорт наружу для inline-обработчиков ---------- */
   Object.assign(window, { answerWord, nextWord, showHint, speakWord, pickChip, unpickChip, clearAnswer, checkSentence, skipSentence, nextSentence, resetLesson,
-    saveSettings, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip,
+    saveSettings, updateAppearanceSetting, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip,
     pickHeroImage, clearHeroImage, pickBgImage, clearBgImage, applyPreset });
 
   /* ---------- теория ---------- */

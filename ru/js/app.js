@@ -100,12 +100,12 @@
   }
 
   /* ---------- başlık / stil ---------- */
-  function applySettings() {
-    const s = S.settings;
+  function applySettings(settings = S.settings) {
+    const s = settings;
     $('#siteTitle').textContent = s.title;
     $('#siteSub').textContent = s.sub;
     $('#heroKicker').textContent = s.kicker;
-    document.querySelector('.brand-name').innerHTML = esc(s.brand) + '<span class="dot">.</span>';
+    document.querySelector('.brand-name').textContent = s.brand;
     const root = document.documentElement.style;
     root.setProperty('--accent', s.accent || DEFAULT_SETTINGS.accent);
     root.setProperty('--bg', s.bg || DEFAULT_SETTINGS.bg);
@@ -122,6 +122,7 @@
   /* ---------- rotalar ---------- */
   const routes = { slovar: pageSlovar, stats: pageStats, profile: pageProfile, learned: pageLearned, trainWord: pageTrainWord };
   function route() {
+    applySettings();
     const h = (location.hash || '#/slovar').replace(/^#\/?/, '');
     const [name, ...rest] = h.split('/');
     const fn = routes[name] || pageSlovar;
@@ -344,8 +345,8 @@
           <div class="field"><label>Yazı rengi</label><input id="st_text" type="color" value="${esc(s.text || '#f4ecef')}" style="height:44px"></div>
           <div class="field"><label>Köşe yuvarlaklığı (px)</label><input id="st_radius" type="number" min="0" max="40" value="${esc(s.radius || 16)}"></div>
           <div class="field"><label>Günlük kelime planı</label><input id="st_goal" type="number" min="1" value="${esc(s.dailyGoal || 10)}"></div>
-          <div class="field"><label>Panel saydamlığı, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
-          <div class="field"><label>Arka plan bulanıklığı, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur || 6)}"></div>
+          <div class="field"><label>Panel saydamlığı, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="updateAppearanceSetting('panelOpacity',this.value);document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
+          <div class="field"><label>Arka plan bulanıklığı, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur ?? 6)}" oninput="updateAppearanceSetting('panelBlur',this.value)"></div>
         </div>
         <div class="form-row">
           <div class="field"><label>Hazır temalar</label>
@@ -391,7 +392,19 @@
         </div>
         <div class="small" style="margin-top:12px">Her şey yalnızca bu tarayıcıda saklanır (localStorage).</div>
       </div>`;
+    $('#view').addEventListener('input', previewAppearance);
   }
+  function previewAppearance() {
+    const draft = Object.assign({}, S.settings);
+    const fields = { st_brand: 'brand', st_title: 'title', st_sub: 'sub', st_kicker: 'kicker', st_accent: 'accent', st_bg: 'bg', st_panel: 'panel', st_text: 'text', st_radius: 'radius', st_opacity: 'panelOpacity', st_blur: 'panelBlur' };
+    for (const [id, key] of Object.entries(fields)) {
+      const el = document.getElementById(id);
+      if (el) draft[key] = el.type === 'range' || el.type === 'number' ? Number(el.value) : el.value;
+    }
+    applySettings(draft);
+  }
+  function updateAppearanceSetting() { previewAppearance(); }
+
   function saveSettings() {
     const g = v => document.getElementById(v) ? document.getElementById(v).value : '';
     S.settings = Object.assign(S.settings, {
@@ -447,7 +460,7 @@
     save(); route();
   }
 
-  Object.assign(window, { answerWord, nextWord, showHint, speakWord, saveSettings, addWord, delWord,
+  Object.assign(window, { answerWord, nextWord, showHint, speakWord, saveSettings, updateAppearanceSetting, addWord, delWord,
     exportData, importData, resetProgress, startToday, applyPreset, pickBgImage, clearBgImage });
 
   S = load(); applySettings(); route();

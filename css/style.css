@@ -113,12 +113,15 @@ h3.sect{font-size:18px;margin:26px 0 12px}
   .app{display:block;min-height:100vh}
   .sidebar{width:auto;flex:none;height:auto;position:sticky;top:0;z-index:20;flex-direction:column;align-items:stretch;padding:10px 12px;gap:8px;background:rgba(21,10,14,.96);backdrop-filter:blur(12px);border-right:0;border-bottom:1px solid var(--line)}
   .brand-sub,.side-card{display:none}
+  .sidebar{overflow:visible}
   .brand{gap:8px}.brand-mark{width:30px;height:30px;font-size:18px}.brand-name{font-size:22px}
   .nav{display:flex;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;margin:0;width:100%;gap:5px;padding-bottom:2px;scrollbar-width:none}
   .nav::-webkit-scrollbar{display:none}
   .nav a{flex:0 0 auto;white-space:nowrap;padding:9px 11px;font-size:13px;gap:7px}
-  .nav-item{flex:0 0 auto}.nav .submenu{display:none!important}
-  .mobile-ru{display:flex!important;flex:0 0 auto;white-space:nowrap;align-items:center;gap:7px;padding:9px 11px;border-radius:12px;background:var(--panel-2);font-size:13px;color:var(--text)}
+  .nav-item{flex:0 0 auto}
+  .nav:has(#dictNav:focus-within){overflow:visible}
+  .nav:has(#dictNav:focus-within)>a{display:none}
+  .nav .submenu{position:fixed;top:98px;left:12px;z-index:50;min-width:190px;margin:0;padding:8px;background:rgba(20,10,14,.98);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #0008}
   .nav-item:hover .submenu,.nav-item:focus-within .submenu{display:flex}
   .main{width:100%;max-width:none;padding:18px 14px 42px}
   .top h1{font-size:26px}.top .sub{line-height:1.45}
@@ -145,7 +148,6 @@ h3.sect{font-size:18px;margin:26px 0 12px}
 .hero.with-img:after{display:none}
 
 /* подменю словаря */
-.mobile-ru{display:none}
 .nav-item{position:relative}
 .nav-item > a .caret{margin-left:auto;font-size:12px;opacity:.6;transition:.15s}
 .nav-item:hover > a .caret{transform:rotate(180deg)}
@@ -154,7 +156,7 @@ h3.sect{font-size:18px;margin:26px 0 12px}
 .nav a.sub{padding:9px 12px;font-size:13px;border-radius:10px}
 .nav a.sub small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
 .nav a.sub:hover small{color:var(--text)}
-@media (hover:none){.nav .submenu{display:none}}
+@media (hover:none){.nav .submenu{display:none}.nav-item:focus-within .submenu{display:flex}}
 a.brand{text-decoration:none;color:inherit}
 a.brand:hover .brand-name{color:var(--accent)}
 

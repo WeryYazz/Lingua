@@ -1,4 +1,4 @@
-const CACHE = 'lingua-shell-v2';
+const CACHE = 'lingua-shell-v3';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/auth.js',
   './js/data-words.js', './js/data-lessons.js', './js/data-theory.js',

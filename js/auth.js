@@ -32,6 +32,8 @@
   function needLogin() { return gateOn() && !current(); }
 
   async function register(login, pass, role) {
+    if (role === 'owner' && hasOwner()) return { ok: false, err: 'Аккаунт владельца уже зарегистрирован' };
+    role = hasOwner() ? 'user' : 'owner';
     login = String(login || '').trim().toLowerCase();
     if (!login || login.length < 2) return { ok: false, err: 'Логин — хотя бы 2 символа' };
     if (pass.length < 4) return { ok: false, err: 'Пароль — хотя бы 4 символа' };
@@ -61,16 +63,6 @@
   }
   function setGate(on) { auth.gate = !!on; saveAuth(auth); }
   function users() { return Object.values(auth.users).map(u => ({ login: u.login, role: u.role, created: u.created })); }
-  async function createUser(login, pass) {
-    if (!isOwner()) return { ok: false, err: 'Создавать пользователей может только владелец' };
-    login = String(login || '').trim().toLowerCase();
-    if (!login || login.length < 2) return { ok: false, err: 'Логин — хотя бы 2 символа' };
-    if (String(pass || '').length < 4) return { ok: false, err: 'Пароль — хотя бы 4 символа' };
-    if (auth.users[login]) return { ok: false, err: 'Такой логин уже занят' };
-    auth.users[login] = { login, pass: await hash(login + ':' + pass), role: 'user', created: new Date().toISOString() };
-    saveAuth(auth);
-    return { ok: true };
-  }
   function removeUser(login) {
     if (!isOwner() || login === auth.session) return false;
     delete auth.users[login]; saveAuth(auth); return true;
@@ -79,19 +71,18 @@
   /* ---------- экран входа ---------- */
   function loginScreen(onDone) {
     const owner = hasOwner();
-    const accountsExist = Object.keys(auth.users).length > 0;
     const el = document.getElementById('view');
     el.innerHTML = `<div class="train" style="max-width:440px">
       <div class="panel pad">
         <div class="top-kicker">lingua</div>
         <h2 style="margin:8px 0 4px">${owner ? 'Вход' : 'Первый запуск'}</h2>
-        <p class="small" style="margin:0 0 16px">${owner ? 'Сайт закрыт паролем. Войди или создай аккаунт.' : 'Создай аккаунт владельца — у него будет пароль и права управления сайтом.'}</p>
+        <p class="small" style="margin:0 0 16px">${owner ? 'Войди под единственным аккаунтом владельца.' : 'Создай аккаунт владельца — он будет единственным аккаунтом с доступом к управлению сайтом.'}</p>
         <div class="field"><label>Логин</label><input id="au_login" autocomplete="username"></div>
         <div class="field" style="margin-top:10px"><label>Пароль</label><input id="au_pass" type="password" autocomplete="current-password"></div>
         <div id="au_err" class="message bad" style="margin-top:8px"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
           <button class="btn" id="au_go">${owner ? 'Войти' : 'Создать аккаунт владельца'}</button>
-          ${accountsExist ? '<button class="btn ghost" id="au_reg">Создать аккаунт</button>' : ''}
+          ${owner ? '<button class="btn ghost" id="au_reg">Создать аккаунт</button>' : ''}
         </div>
       </div>
     </div>`;
@@ -103,13 +94,14 @@
     };
     const regBtn = document.getElementById('au_reg');
     if (regBtn) regBtn.onclick = async () => {
-      const l = document.getElementById('au_login').value, p = document.getElementById('au_pass').value;
-      const r = await register(l, p, 'user'); if (!r.ok) return err(r.err); onDone();
+      const r = await register(document.getElementById('au_login').value, document.getElementById('au_pass').value, 'user');
+      if (!r.ok) return err(r.err);
+      onDone();
     };
   }
 
   window.AUTH = {
     hasOwner, current, isOwner, gateOn, needLogin, register, login, logout, changePass,
-    setGate, users, createUser, removeUser, loginScreen
+    setGate, users, removeUser, loginScreen
   };
 })();
