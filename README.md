@@ -17,7 +17,7 @@
 
 ## Как залить на GitHub Pages (бесплатно)
 1. Создай новый репозиторий (например `lingua-tr`) — Public.
-2. Загрузи в него содержимое папки `site/` (index.html, css/, js/, manifest.webmanifest, README.md).
+2. Загрузи в него содержимое папки `Lingua-main/` (index.html, css/, js/, ru/, manifest.webmanifest, sw.js, icon.svg, icon-192.png, icon-512.png, icon.ico, README.md) в корень репозитория.
 3. В репозитории: Settings → Pages → Source: «Deploy from a branch» → Branch: `main`, папка `/ (root)` → Save.
 4. Через 1–2 минуты сайт откроется по адресу `https://<твой-логин>.github.io/lingua-tr/`.
    Закладку сохрани на телефон — работает и на телефоне.
@@ -31,25 +31,33 @@
 - **Для друзей**: пусть заходят по ссылке GitHub Pages, а они создают себе аккаунт — данные
   у каждого свои, в его браузере.
 
-## Как сделать приложение для телефона (PWA)
-Файл `manifest.webmanifest` уже есть. В Chrome на Android: открыть сайт → меню → «Установить
-приложение». На iPhone: Safari → «Поделиться» → «На экран „Домой“». После этого сайт открывается
-как отдельное приложение.
+## Установка как приложение на телефон и компьютер
 
-## Как сделать приложение для ПК/телефона из этого кода
-- ПК (Windows/macOS/Linux): Electron. В папке проекта: `npm init -y`, `npm i -D electron`,
-  в `package.json` → `"main": "main.js"`, а в `main.js`:
-  ```js
-  const {app, BrowserWindow} = require('electron');
-  app.whenReady().then(() => {
-    const w = new BrowserWindow({width: 1200, height: 800});
-    w.loadFile('site/index.html');
-  });
-  ```
-  Далее `npx electron .` — и `npx electron-builder` для `.exe`/`.dmg`.
-- Телефон: Capacitor (`npm i @capacitor/core @capacitor/cli`, `npx cap init`, `npx cap add android`,
-  скопировать содержимое `site/` в `www/`, `npx cap sync`, затем собрать в Android Studio).
-- Самый простой путь для телефона — PWA выше: «Установить приложение» из браузера.
+Сайт уже подготовлен как PWA: у него есть манифест с иконкой Lingua и кеширование файлов для повторного открытия без сети. Для установки нужна опубликованная HTTPS-ссылка. После обновления сайта при необходимости перезагрузи вкладку, чтобы браузер получил свежие файлы.
+
+- **Android:** открой сайт в Chrome → меню ⋮ → «Установить приложение» или «Добавить на главный экран»
+- **iPhone/iPad:** открой в Safari → «Поделиться» → «На экран „Домой“»
+- **Windows/macOS/Linux:** открой в Chrome или Edge → значок установки в адресной строке либо меню браузера → «Установить Lingua»
+
+Иконка сейчас — красный скруглённый квадрат с белой буквой L: `icon.svg`, `icon-192.png`, `icon-512.png` и `icon.ico`. Для Android/iOS PWA используются PNG-версии, для Electron можно указать `icon.ico`. При замене своей картинкой обнови соответствующие файлы и пути в манифестах.
+
+### Отдельная настольная программа через Electron
+
+1. Установи Node.js, открой терминал в корне проекта и выполни `npm init -y` и `npm install --save-dev electron electron-builder`
+2. В `package.json` добавь поля `"main": "main.js"` и скрипты `"start": "electron ."`, `"dist": "electron-builder"`
+3. Создай `main.js`:
+
+```js
+const { app, BrowserWindow } = require('electron');
+app.whenReady().then(() => {
+  const win = new BrowserWindow({ width: 1200, height: 800, icon: 'icon.ico' });
+  win.loadFile('index.html');
+});
+```
+
+Запуск — `npm start`; сборка установщика — `npm run dist`. Для Android/iOS отдельную оболочку можно сделать через Capacitor, но для первого запуска PWA проще и не требует отдельного магазина приложений.
+
+**Важно:** текущие аккаунты и прогресс хранятся в браузере на конкретном устройстве. Они не синхронизируются между телефоном и компьютером; для общей синхронизации понадобится серверная часть.
 
 ## Что где лежит
 - `index.html` — оболочка (сайдбар и шапка), подключает стили и скрипты.

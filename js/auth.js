@@ -61,8 +61,18 @@
   }
   function setGate(on) { auth.gate = !!on; saveAuth(auth); }
   function users() { return Object.values(auth.users).map(u => ({ login: u.login, role: u.role, created: u.created })); }
+  async function createUser(login, pass) {
+    if (!isOwner()) return { ok: false, err: 'Создавать пользователей может только владелец' };
+    login = String(login || '').trim().toLowerCase();
+    if (!login || login.length < 2) return { ok: false, err: 'Логин — хотя бы 2 символа' };
+    if (String(pass || '').length < 4) return { ok: false, err: 'Пароль — хотя бы 4 символа' };
+    if (auth.users[login]) return { ok: false, err: 'Такой логин уже занят' };
+    auth.users[login] = { login, pass: await hash(login + ':' + pass), role: 'user', created: new Date().toISOString() };
+    saveAuth(auth);
+    return { ok: true };
+  }
   function removeUser(login) {
-    if (login === auth.session) return false;
+    if (!isOwner() || login === auth.session) return false;
     delete auth.users[login]; saveAuth(auth); return true;
   }
 
@@ -100,6 +110,6 @@
 
   window.AUTH = {
     hasOwner, current, isOwner, gateOn, needLogin, register, login, logout, changePass,
-    setGate, users, removeUser, loginScreen
+    setGate, users, createUser, removeUser, loginScreen
   };
 })();

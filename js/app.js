@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const WORDS = (window.WORDS || []).map(w => ({ tr: w[0], ru: w[1], trn: w[2], lvl: w[3] || 1 }));
+  const WORDS = (window.WORDS || []).map(w => ({ tr: w[0], ru: w[1], trn: w[2], lvl: w[3] || 1, note: w[4] || '' }));
   const LESSONS = window.LESSONS || [];
 
   const STORE_BASE = 'lingua_tr_v1';
@@ -22,6 +22,8 @@
     bg: '#12090c',
     panel: '#1b1116',
     text: '#f4ecef',
+    panelOpacity: 82,
+    panelBlur: 6,
     heroImage: '',
     bgImage: '',
     radius: 16,
@@ -47,6 +49,7 @@
       settings: Object.assign({}, DEFAULT_SETTINGS),
       plan: { date: todayStr(), goal: 10, done: 0 },
       lessonProgress: {}, // "lesson|block|n" -> {ok, tries}
+      lessonOverrides: {}, // "lesson|block" -> refreshed task set
       friends: []         // [{login, learned, acc, streak, date}]
     };
   }
@@ -63,7 +66,7 @@
   function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
 
   /* ---------- данные словаря ---------- */
-  function allWords() { return WORDS.concat(S.custom.map(w => ({ tr: w.tr, ru: w.ru, trn: w.trn || '', lvl: 4, custom: true }))); }
+  function allWords() { return WORDS.concat(S.custom.map(w => ({ tr: w.tr, ru: w.ru, trn: w.trn || '', note: w.note || '', lvl: 4, custom: true }))); }
   function tiers() {
     const all = allWords();
     const t = [1, 2, 3].map(lvl => ({ lvl, words: all.filter(w => w.lvl === lvl) }));
@@ -72,11 +75,46 @@
   }
   function wordState(w) { return S.progress[w.tr] || { ok: 0, bad: 0 }; }
   function mastered(w) { return wordState(w).ok >= 5; }
+  const NUMERIC_WORDS = new Set(['bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz','on','yirmi','otuz','kırk','elli','altmış','yetmiş','seksen','doksan','yüz','bin','milyon','миллиард']);
+  function isNumericWord(w) { return /^[0-9]+([.,][0-9]+)?$/.test(w.tr) || NUMERIC_WORDS.has(trLower(w.tr)) || /^(один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|двадцать|тридцать|сорок|пятьдесят|сто|тысяча|миллион|миллиард)$/.test(String(w.ru).toLocaleLowerCase('ru')); }
+  const WORD_NOTES = {
+    ile: 'Обычно значит «с, вместе с» и указывает на спутника или средство: arkadaşla — «с другом», otobüsle — «на автобусе». Отдельное ile часто присоединяется к слову как -le/-la. Это не русское «с» во всех значениях: для происхождения «из» используется другой падеж',
+    de: 'Частица добавляет значение «тоже, также»: Ben de geliyorum — «Я тоже иду». Пишется отдельно, когда это частица. Не путай с окончанием местного падежа -de/-da, которое пишется слитно: evde — «дома»',
+    da: 'Может быть отдельной частицей «тоже» либо окончанием местного падежа «в/на». Частица пишется отдельно: Ben de. Падежное окончание пишется слитно: evde — «в доме»; после глухих согласных принимает форму -ta/-te',
+    baba: 'Означает «отец, папа» и употребляется как название члена семьи или при обращении. Для нейтрального «отец» подходит baba, а «папа» передаёт более разговорный или близкий тон',
+    için: 'Означает «для, ради» и обычно ставится после слова или местоимения: senin için — «для тебя», çocuklar için — «для детей». Не заменяет автоматически русские «за» и «из-за»: значение зависит от сочетания',
+    gibi: 'Сравнительная послеложная форма «как, подобно». Ставится после слова: çocuk gibi — «как ребёнок», senin gibi — «как ты». Не ставится перед определяемым словом, как русское «как» в начале сравнения',
+    kadar: 'Означает предел или меру: «до, вплоть до, настолько». Обычно следует за словом: akşama kadar — «до вечера», senin kadar — «настолько, как ты». Конкретный перевод зависит от сочетания',
+    bir: 'Основное значение — «один», но перед существительным bir также часто работает как неопределённый артикль «какой-то/один»: bir kitap — «книга, одна книга». Само по себе число обычно не требует отдельного окончания',
+    'с': 'В русском предлог «с» имеет несколько значений: совместность («с другом»), средство («писать ручкой») и начало движения («с улицы»). В турецком это разные конструкции: ile/-le, творительный способа или исходный падеж -dan/-den',
+    'в': 'Русский предлог «в» выражает место или направление: «в доме» / «в дом». В турецком обычно используется местный падеж -da/-de для места и дательный -a/-e для направления; выбор зависит от смысла',
+    'тоже, также': 'Добавляет значение «также, и ещё». В турецком частица de/da пишется отдельно от слова: Ben de — «я тоже». Не путай её с одноимённым слитным окончанием местного падежа',
+    'отец': 'Нейтральное название мужчины-родителя. В разговорной речи часто говорят «папа»; по-турецки обычно baba. Слово не требует специального предлога, а отношения в предложении показываются падежом или притяжательным окончанием'
+  };
+  function wordGuideText(w) {
+    if (w.note) return w.note;
+    const exact = WORD_NOTES[trLower(w.tr)] || WORD_NOTES[String(w.ru).toLocaleLowerCase('ru')];
+    if (exact) return exact;
+    const source = String(w.tr), meaning = String(w.ru);
+    if (/(mak|mek)$/i.test(source)) return `Это глагол со значением «${meaning}». В словаре дана начальная форма; в предложении к основе добавляются окончания времени и лица, а отрицание обычно образуется суффиксом -ma/-me`;
+    if (/(ать|ять|еть|ить|ыть|уть|ти)$/i.test(meaning)) return `Это глагол «${meaning}». Здесь указана начальная форма; в русском предложении глагол изменяется по лицу, времени и числу. Турецкий перевод тоже меняет форму по времени и лицу`;
+    if (/(ый|ий|ой|ая|яя|ое|ее|ые|ие)(,|$)/i.test(meaning)) return `Обозначает признак «${meaning}». Турецкое прилагательное обычно ставится перед существительным и, в отличие от русского, не согласуется с ним по роду и числу`;
+    if (/ly|ce|ca|ça|çe$/i.test(source)) return `Обычно описывает способ или степень действия («${meaning}»). В турецком такие слова часто образуются суффиксом -ca/-ce; конкретное значение проверяй по сочетанию в предложении`;
+    return `Основное значение — «${meaning}». Обычно это слово употребляется именно в этом значении; точный перевод зависит от контекста и соседних слов. Если рядом есть суффикс или послелог, он может уточнять роль слова в предложении`;
+  }
+  function wordGuideMarkup(w) {
+    if (isNumericWord(w)) return '';
+    return `<div class="word-guide"><div class="word-guide-title">Шпаргалка к слову</div><div>${esc(wordGuideText(w))}</div></div>`;
+  }
+  function pageLearned() {
+    const learned = allWords().filter(mastered);
+    $('#view').innerHTML = `<h3 class="sect">Выучено</h3><div class="panel">${learned.length ? learned.map(w => `<div class="row learned-row"><div><b>${esc(w.tr)}</b><div class="small">${esc(w.ru)}${w.trn ? ' · [' + esc(w.trn) + ']' : ''}</div>${wordGuideMarkup(w)}</div><span class="small">5/5</span></div>`).join('') : '<div class="empty">Пока нет выученных слов</div>'}</div>`;
+  }
   function tierMastered(t) { return t.words.filter(mastered).length; }
   function tierUnlocked(t) {
     if (t.custom || t.lvl === 1) return true;
     const prev = tiers().find(x => x.lvl === t.lvl - 1);
-    return prev ? tierMastered(prev) >= Math.max(1, Math.ceil(prev.words.length * 0.25)) : false;
+    return prev ? tierMastered(prev) >= prev.words.length : false;
   }
 
   /* ---------- шапка/стиль ---------- */
@@ -91,6 +129,8 @@
     root.setProperty('--bg', s.bg || DEFAULT_SETTINGS.bg);
     root.setProperty('--panel', s.panel || DEFAULT_SETTINGS.panel);
     root.setProperty('--text', s.text || DEFAULT_SETTINGS.text);
+    root.setProperty('--glass-alpha', (Number(s.panelOpacity) || 82) / 100);
+    root.setProperty('--glass-blur', (Number(s.panelBlur ?? 6)) + 'px');
     if (s.radius) root.setProperty('--radius', s.radius + 'px');
     document.body.classList.toggle('has-bg-image', !!s.bgImage);
     document.body.style.backgroundImage = s.bgImage ? `url("${s.bgImage}")` : '';
@@ -106,6 +146,7 @@
     profile: pageProfile,
     friends: pageFriends,
     theory: (args) => (args && args[0] ? pageTheoryItem(args) : pageTheory()),
+    learned: pageLearned,
     trainWord: pageTrainWord,
     sentence: pageSentence
   };
@@ -114,7 +155,7 @@
     const h = (location.hash || '#/slovar').replace(/^#\/?/, '');
     const [name, ...rest] = h.split('/');
     const fn = routes[name] || pageSlovar;
-    document.querySelectorAll('#nav a[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === name || (name === 'trainWord' || name === 'sentence') && a.dataset.page === (name === 'sentence' ? 'lessons' : 'slovar')));
+    document.querySelectorAll('#nav a[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === name || (name === 'trainWord' || name === 'learned') && a.dataset.page === 'slovar' || name === 'sentence' && a.dataset.page === 'lessons'));
     fn(rest);
     window.scrollTo(0, 0);
   }
@@ -162,6 +203,7 @@
       </div>
       <h3 class="sect">Твой словарный запас</h3>
       <div class="cards">${cards}</div>
+      <div class="row" style="margin-top:12px"><div><b>Выучено</b><div class="small">Слова с пятью правильными ответами и их шпаргалки</div></div><a class="btn ghost sm" href="#/learned">Открыть →</a></div>
       <h3 class="sect">План на сегодня</h3>
       <div class="panel pad">
         <div class="row" style="padding:0 0 10px;border:none">
@@ -258,7 +300,7 @@
       st.ok = 0; st.bad = (st.bad || 0) + 1; btn.classList.add('wrong');
       document.querySelectorAll('.ans').forEach(b => { if (b.dataset.tr === w.tr) b.classList.add('right'); });
       recordMistake('w|' + w.tr, w.tr + ' — ' + w.ru, w.tr, 'word');
-      $('#explain').innerHTML = `<span class="message bad">Ошибка — прогресс слова сброшен. Правильно: ${esc(w.tr)} — ${esc(w.ru)}</span>`;
+      $('#explain').innerHTML = `<span class="message bad">Ошибка — прогресс слова сброшен. Правильно: ${esc(w.tr)} — ${esc(w.ru)}</span>${wordGuideMarkup(w)}`;
     }
     const isMastered = st.ok >= 5;
     save();
@@ -304,23 +346,56 @@
       <div class="stat"><div><div class="v">${LESSONS.reduce((a, l) => a + l.blocks.reduce((b, bl) => b + bl.tasks.length, 0), 0)}</div><div class="k">ЗАДАНИЙ ВСЕГО</div></div></div></div>`;
     html += `<h3 class="sect">Прогоны</h3>`;
     html += LESSONS.map((L, li) => {
-      const total = L.blocks.reduce((b, bl) => b + bl.tasks.length, 0);
+      const total = L.blocks.reduce((b, bl, bi) => b + lessonTasks(li, bi).length, 0);
       const blocks = L.blocks.map((b, bi) => {
-        const done = b.tasks.filter((t, ti) => S.lessonProgress[`${li}|${bi}|${t.n}`] && S.lessonProgress[`${li}|${bi}|${t.n}`].ok).length;
-        return `<div class="row"><div><b>${esc(b.name.replace('🥊 ', ''))}</b><div class="small">${done} из ${b.tasks.length} заданий</div></div>
-          <button class="btn sm" onclick="location.hash='#/sentence/${li}/${bi}'">Начать →</button></div>`;
+        const tasks = lessonTasks(li, bi);
+        const done = tasks.filter(t => S.lessonProgress[`${li}|${bi}|${t.n}`] && S.lessonProgress[`${li}|${bi}|${t.n}`].ok).length;
+        return `<div class="row lesson-row"><div><b>${esc(b.name.replace('🥊 ', ''))}</b><div class="small">${done} из ${tasks.length} заданий</div></div>
+          <div class="lesson-actions"><button class="btn ghost sm" onclick="resetLesson(${li},${bi},false)">Сбросить урок</button><button class="btn ghost sm" onclick="resetLesson(${li},${bi},true)">Обновить урок</button><button class="btn sm" onclick="location.hash='#/sentence/${li}/${bi}'">Начать →</button></div></div>`;
       }).join('');
       return `<h3 class="sect">${esc(L.name)} <span class="small">· ${total} заданий</span></h3><div class="panel">${blocks}</div>`;
     }).join('');
     $('#view').innerHTML = html;
   }
 
+  function lessonTasks(li, bi) {
+    const key = `${li}|${bi}`;
+    return (S.lessonOverrides && S.lessonOverrides[key]) || LESSONS[li].blocks[bi].tasks;
+  }
+  function resetLesson(li, bi, refresh) {
+    const block = LESSONS[li] && LESSONS[li].blocks[bi];
+    if (!block) return;
+    const key = `${li}|${bi}`;
+    if (refresh) {
+      const unlockedLvl = tierUnlocked({ lvl: 3 }) ? 3 : tierUnlocked({ lvl: 2 }) ? 2 : 1;
+      const known = new Set(WORDS.filter(w => w.lvl <= unlockedLvl).map(w => trLower(w.tr)));
+      const current = lessonTasks(li, bi);
+      const currentIds = new Set(current.map(t => `${t.ru}|${t.tr}`));
+      const all = LESSONS.flatMap((L, lj) => L.blocks.flatMap((B, bj) => lessonTasks(lj, bj)));
+      const candidates = all.filter(t => !currentIds.has(`${t.ru}|${t.tr}`));
+      const ranked = candidates.map(t => {
+        const listed = (t.dict || '').match(/[A-Za-zÇĞİÖŞÜçğıöşüıâîû]+(?=\s*[—-])/g) || [];
+        const hits = listed.filter(word => known.has(trLower(word))).length;
+        return { task: t, score: listed.length ? hits / listed.length : 0 };
+      }).filter(x => x.score === 1).map(x => x.task);
+      if (!ranked.length) return alert('Пока не нашёл другого набора заданий, составленного из уже открытых слов. Открой больше слов или попробуй обновить позже');
+      const next = shuffle(ranked).slice(0, block.tasks.length);
+      while (next.length < block.tasks.length) next.push(...shuffle(ranked).slice(0, block.tasks.length - next.length));
+      S.lessonOverrides = S.lessonOverrides || {};
+      S.lessonOverrides[key] = next.map((t, i) => Object.assign({}, t, { n: i + 1 }));
+    }
+    const prefix = `${li}|${bi}|`;
+    Object.keys(S.lessonProgress).forEach(k => { if (k.startsWith(prefix)) delete S.lessonProgress[k]; });
+    save();
+    if (location.hash.startsWith(`#/sentence/${li}/${bi}`)) location.hash = '#/lessons';
+    else pageLessons();
+  }
   let sent = null;
   function pageSentence(args) {
     const li = parseInt(args[0] || '0', 10), bi = parseInt(args[1] || '0', 10);
     const L = LESSONS[li]; if (!L) { $('#view').innerHTML = '<div class="empty">Нет такого прогона</div>'; return; }
     const B = L.blocks[bi]; if (!B) { $('#view').innerHTML = '<div class="empty">Нет такого блока</div>'; return; }
-    const tasks = shuffle(B.tasks.slice());
+    const tasks = shuffle(lessonTasks(li, bi).slice());
     sent = { li, bi, L, B, tasks, i: 0 };
     renderSentence();
   }
@@ -336,6 +411,7 @@
     $('#view').innerHTML = `<div class="train">
       <div class="tbar"><button onclick="location.hash='#/lessons'">← К урокам</button>
         <div class="small">${esc(s.L.name)} · ${esc(s.B.name.replace('🥊 ', ''))} · ${s.i + 1}/${s.tasks.length}</div></div>
+      <div class="lesson-actions lesson-actions-top"><button class="btn ghost sm" onclick="resetLesson(${s.li},${s.bi},false)">Сбросить урок</button><button class="btn ghost sm" onclick="resetLesson(${s.li},${s.bi},true)">Обновить урок</button></div>
       <div class="panel pad" style="margin-bottom:14px">
         <div class="small">ПЕРЕВЕДИ НА ТУРЕЦКИЙ</div>
         <div style="font-size:20px;font-weight:700;margin:8px 0">${esc(t.ru)}</div>
@@ -472,6 +548,8 @@
           <div class="field"><label>Цвет текста</label><input id="st_text" type="color" value="${esc(s.text || '#f4ecef')}" style="height:44px"></div>
           <div class="field"><label>Скругление углов (px)</label><input id="st_radius" type="number" min="0" max="40" value="${esc(s.radius || 16)}"></div>
           <div class="field"><label>План слов в день</label><input id="st_goal" type="number" min="1" value="${esc(s.dailyGoal || 10)}"></div>
+          <div class="field"><label>Прозрачность панелей, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
+          <div class="field"><label>Размытие фона, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur || 6)}"></div>
         </div>
         <div class="form-row">
           <div class="field"><label>Картинка баннера (jpg/png, до 2 МБ)</label><input id="st_img" type="file" accept="image/*" onchange="pickHeroImage(this)"></div>
@@ -504,6 +582,7 @@
           <div class="field"><label>По-турецки</label><input id="cw_tr" placeholder="пример: kapı"></div>
           <div class="field"><label>Перевод</label><input id="cw_ru" placeholder="дверь"></div>
           <div class="field"><label>Транскрипция</label><input id="cw_trn" placeholder="капы"></div>
+          <div class="field"><label>Шпаргалка к слову</label><textarea id="cw_note" placeholder="Значение и употребление — по желанию"></textarea></div>
           <button class="btn" style="align-self:flex-end" onclick="addWord()">Добавить</button>
         </div>
         <div class="panel" style="border:none">${custom.length ? custom.map((w, i) => `<div class="row"><div><b>${esc(w.tr)}</b> <span class="small">${esc(w.ru)} · ${esc(w.trn || '')}</span></div>
@@ -559,15 +638,25 @@
       <div class="small" id="cp_msg"></div>
       ${isOwner ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
         <div class="row" style="border:none;padding:0"><b>Пользователи сайта</b><span class="small">${us.length}</span></div>
+        <div class="form-row"><div class="field"><label>Новый логин</label><input id="new_user_login" autocomplete="off"></div><div class="field"><label>Временный пароль</label><input id="new_user_pass" type="password" autocomplete="new-password"></div><button class="btn sm" style="align-self:flex-end" onclick="createSiteUser()">Добавить</button></div><div class="small" id="new_user_msg"></div>
         ${us.map(x => `<div class="row"><div><b>${esc(x.login)}</b> <span class="small">${x.role === 'owner' ? '· владелец' : ''}</span></div>${x.login === u.login ? '' : `<button class="btn ghost sm" onclick="window.AUTH.removeUser('${esc(x.login)}');renderAccount()">Удалить</button>`}</div>`).join('')}
       </div>` : ''}`;
   }
+  async function createSiteUser() {
+    const login = document.getElementById('new_user_login').value;
+    const pass = document.getElementById('new_user_pass').value;
+    const result = await window.AUTH.createUser(login, pass);
+    const msg = document.getElementById('new_user_msg');
+    msg.textContent = result.ok ? 'Аккаунт создан. Передай пользователю логин и пароль безопасным способом' : result.err;
+    if (result.ok) { document.getElementById('new_user_login').value = ''; document.getElementById('new_user_pass').value = ''; renderAccount(); }
+  }
+
   async function doChangePass() {
     const o = document.getElementById('cp_old').value, n = document.getElementById('cp_new').value;
     const r = await window.AUTH.changePass(o, n);
     document.getElementById('cp_msg').textContent = r.ok ? 'Пароль изменён' : (r.err || 'Ошибка');
   }
-  Object.assign(window, { renderAccount, doChangePass, copyFriendCode, addFriend, delFriend });
+  Object.assign(window, { renderAccount, doChangePass, createSiteUser, copyFriendCode, addFriend, delFriend });
   /* ---------- друзья (обмен кодом прогресса) ---------- */
   function myStats() {
     const all = allWords();
@@ -612,6 +701,7 @@
       brand: g('st_brand'), title: g('st_title'), sub: g('st_sub'), kicker: g('st_kicker'),
       accent: g('st_accent'), bg: g('st_bg'), panel: g('st_panel'), text: g('st_text'),
       radius: parseInt(g('st_radius'), 10) || 16, dailyGoal: parseInt(g('st_goal'), 10) || 10,
+      panelOpacity: parseInt(g('st_opacity'), 10) || 82, panelBlur: g('st_blur') === '' ? 6 : Number(g('st_blur')),
       lessonTitle: g('st_lt'), lessonText: g('st_lx'),
       heroTitle: g('st_ht'), heroText: g('st_hx')
     });
@@ -646,10 +736,10 @@
     save(); applySettings(); pageProfile();
   }
   function addWord() {
-    const tr = $('#cw_tr').value.trim(), ru = $('#cw_ru').value.trim(), trn = $('#cw_trn').value.trim();
+    const tr = $('#cw_tr').value.trim(), ru = $('#cw_ru').value.trim(), trn = $('#cw_trn').value.trim(), note = $('#cw_note').value.trim();
     if (!tr || !ru) return alert('Нужно слово и перевод');
     if (allWords().some(w => trLower(w.tr) === trLower(tr))) return alert('Такое слово уже есть');
-    S.custom.push({ tr, ru, trn }); save(); pageProfile();
+    S.custom.push({ tr, ru, trn, note }); save(); pageProfile();
   }
   function delWord(i) { S.custom.splice(i, 1); save(); pageProfile(); }
   function exportData() {
@@ -672,14 +762,14 @@
   function clearMistakes() { S.mistakes = {}; save(); pageMistakes(); }
 
   /* ---------- экспорт наружу для inline-обработчиков ---------- */
-  Object.assign(window, { answerWord, nextWord, showHint, speakWord, pickChip, unpickChip, clearAnswer, checkSentence, skipSentence, nextSentence,
+  Object.assign(window, { answerWord, nextWord, showHint, speakWord, pickChip, unpickChip, clearAnswer, checkSentence, skipSentence, nextSentence, resetLesson,
     saveSettings, addWord, delWord, exportData, importData, resetProgress, clearMistakes, startToday, pickChip,
     pickHeroImage, clearHeroImage, pickBgImage, clearBgImage, applyPreset });
 
   /* ---------- теория ---------- */
   function pageTheory() {
     const T = window.THEORY || [];
-    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === 'lessons'));
+    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === 'theory'));
     $('#view').innerHTML = `<div class="hero"><div class="hk">ОБЪЯСНЕНИЯ ПРАВИЛ</div>
       <h2>Уроки: теория</h2><p>Алфавит, падежи, гармония гласных, времена — коротко и с примерами. Прочитал правило — иди в прогон.</p></div>
       <div class="cards">${T.map(t => `<div class="card click" onclick="location.hash='#/theory/${t.id}'">
@@ -689,7 +779,8 @@
   function pageTheoryItem(args) {
     const t = (window.THEORY || []).find(x => x.id === args[0]);
     if (!t) { $('#view').innerHTML = '<div class="empty">Не найдено</div>'; return; }
-    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === 'lessons'));
+    const practice = { cumle: [3, 0], olumsuz: [3, 1], ilgec: [3, 2], iyelik: [3, 3] }[t.id];
+    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === 'theory'));
     $('#view').innerHTML = `<div style="margin-bottom:14px"><button class="btn ghost sm" onclick="location.hash='#/theory'">← Все темы</button></div>
       <h2 style="margin:0 0 6px">${esc(t.title)}</h2><p class="sub">${esc(t.lead)}</p>
       ${t.blocks.map(b => `<div class="panel pad" style="margin-bottom:14px">
@@ -699,7 +790,7 @@
         ${b.ex && b.ex.length ? `<div style="margin-top:10px">${b.ex.map(e => `<div class="row" style="border-bottom:1px solid var(--line)">
           <div><b>${esc(e[0])}</b> <span class="small">— ${esc(e[1])}</span></div><div class="small">${esc(e[2] || '')}</div></div>`).join('')}</div>` : ''}
       </div>`).join('')}
-      <div style="margin-top:6px"><button class="btn" onclick="location.hash='#/lessons'">К прогонам →</button></div>`;
+      <div style="margin-top:6px"><button class="btn" onclick="location.hash='${practice ? `#/sentence/${practice[0]}/${practice[1]}` : '#/lessons'}'">${practice ? 'Практика по теме →' : 'К прогонам →'}</button></div>`;
   }
 
   /* ---------- старт ---------- */

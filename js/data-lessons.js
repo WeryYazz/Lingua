@@ -567,5 +567,30 @@ window.LESSONS = [
     ]
    }
   ]
+ },
+ {
+  "name": "ПРАКТИКА К ТЕОРИИ: ГОВОРИМ ПО-ТУРЕЦКИ",
+  "blocks": [
+   {"name":"🥊 БЛОК: Порядок слов и простые фразы","tasks":[
+    {"n":1,"ru":"Эта машина красивая.","tr":"Bu araba güzel.","dict":"(bu — этот; araba — машина; güzel — красивый)"},
+    {"n":2,"ru":"Я читаю книгу.","tr":"Ben kitap okuyorum.","dict":"(ben — я; kitap — книга; okumak — читать)"},
+    {"n":3,"ru":"Я иду в школу.","tr":"Ben okula gidiyorum.","dict":"(ben — я; okul — школа; gitmek — идти; -a/-e — направление)"}
+   ]},
+   {"name":"🥊 БЛОК: Отрицание и вопросы","tasks":[
+    {"n":1,"ru":"Я не студент.","tr":"Ben öğrenci değilim.","dict":"(ben — я; öğrenci — студент; değil — не)"},
+    {"n":2,"ru":"Ты готов?","tr":"Hazır mısın?","dict":"(hazır — готов; mı/mi — вопросительная частица; -sın — ты)"},
+    {"n":3,"ru":"Он не идёт.","tr":"O gelmiyor.","dict":"(o — он/она; gelmek — приходить; -miyor — отрицание настоящего времени)"}
+   ]},
+   {"name":"🥊 БЛОК: ile, için, gibi и kadar","tasks":[
+    {"n":1,"ru":"Я пришёл с другом.","tr":"Arkadaşımla geldim.","dict":"(arkadaş — друг; ile/-la — с кем-то; gelmek — приходить; -dim — прошедшее время, я)"},
+    {"n":2,"ru":"Я сделал это для тебя.","tr":"Bunu senin için yaptım.","dict":"(bu — это; senin — твой/тебя; için — для; yapmak — делать)"},
+    {"n":3,"ru":"Он говорит как ты.","tr":"Senin gibi konuşuyor.","dict":"(senin — ты; gibi — как, подобно; konuşmak — говорить)"}
+   ]},
+   {"name":"🥊 БЛОК: Притяжательные окончания","tasks":[
+    {"n":1,"ru":"Это моя книга.","tr":"Bu benim kitabım.","dict":"(bu — это; benim — мой; kitap — книга; -ım — моё)"},
+    {"n":2,"ru":"Дверь дома открыта.","tr":"Evin kapısı açık.","dict":"(ev — дом; kapı — дверь; -in — чей; -sı — его/её; açık — открытый)"},
+    {"n":3,"ru":"Наша машина новая.","tr":"Arabamız yeni.","dict":"(araba — машина; -mız — наша; yeni — новый)"}
+   ]}
+  ]
  }
 ];

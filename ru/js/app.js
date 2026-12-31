@@ -6,7 +6,7 @@
   'use strict';
 
   // data-ru.js: [rusça, türkçe, okunuş, seviye]
-  const WORDS = (window.WORDS || []).map(w => ({ ru: w[0], tr: w[1], lat: w[2], lvl: w[3] || 1 }));
+  const WORDS = (window.WORDS || []).map(w => ({ ru: w[0], tr: w[1], lat: w[2], lvl: w[3] || 1, note: w[4] || '' }));
   const STORE_BASE = 'lingua_ru_v1';
 
   const DEFAULT_SETTINGS = {
@@ -21,6 +21,8 @@
     bg: '#12090c',
     panel: '#1b1116',
     text: '#f4ecef',
+    panelOpacity: 82,
+    panelBlur: 6,
     radius: 16,
     dailyGoal: 10,
     bgImage: ''
@@ -54,7 +56,7 @@
   function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
 
   /* ---------- sözlük verisi ---------- */
-  function allWords() { return WORDS.concat(S.custom.map(w => ({ ru: w.ru, tr: w.tr, lat: w.lat || '', lvl: 4, custom: true }))); }
+  function allWords() { return WORDS.concat(S.custom.map(w => ({ ru: w.ru, tr: w.tr, lat: w.lat || '', note: w.note || '', lvl: 4, custom: true }))); }
   function tiers() {
     const all = allWords();
     const t = [1, 2, 3].map(lvl => ({ lvl, words: all.filter(w => w.lvl === lvl) }));
@@ -63,11 +65,38 @@
   }
   function wordState(w) { return S.progress[w.ru] || { ok: 0, bad: 0 }; }
   function mastered(w) { return wordState(w).ok >= 5; }
+  const NUMERIC_WORDS = new Set(['один','два','три','четыре','пять','шесть','семь','восемь','девять','десять','двадцать','тридцать','сорок','сто','тысяча','миллион','миллиард']);
+  const WORD_NOTES = {
+    'с': 'Rusçada “с” birlikte olmayı, aracı ve bir yerden ayrılmayı anlatabilir. Türkçede bunlar farklı yapılarla kurulur: birlikte/araç için ile veya -le/-la; “bir yerden” anlamı için -dan/-den. Bu yüzden her cümlede aynı karşılığı kullanma',
+    'в': '“В” bir yerde bulunmayı ya da bir yere yönelmeyi anlatır. Rusçada “в доме” yer bildirir, “в дом” yön bildirir. Türkçede yer için -da/-de, yön için -a/-e kullanılır; anlamı bağlam belirler',
+    'и': 'İki sözcüğü veya düşünceyi birbirine bağlayan temel bağlaçtır. Türkçedeki ve ile karşılanır. Rusçada cümle başında “и” devam veya vurgu bildirebilir; Türkçe çeviride her zaman ayrı bir “ve” gerekmez',
+    'тоже, также': 'Bir şeyin başka bir şeyle ortak olduğunu, “o da / aynı şekilde” anlamını verir. Türkçede genellikle de/da ayrı parçacığıyla anlatılır: Ben de geliyorum — “Ben de geliyorum”. Türkçedeki bitişik bulunma ekiyle karıştırma',
+    'один': 'Sayı olarak “bir” demektir; Rusçada eril, dişil ve nötr adlarla biçimi değişir: один дом, одна книга, одно окно. Sayı anlamı dışında bazı bağlamlarda “tek / yalnız” anlamı da verir',
+    'быть': '“Olmak” anlamındaki temel fiildir. Rusçada şimdiki zamanda isim cümlelerinde çoğu kez söylenmez: Я дома — “Evdeyim”. Geçmiş ve gelecek zamanda ise biçimleri kullanılır: был, будет',
+    'дом': 'İnsanların yaşadığı yapıyı veya evi anlatır. Türkçedeki ev karşılığı çoğu bağlamda uygundur. Rusçada yönelme için в дом, bulunma için в доме kullanılır; biçim ve edat birlikte anlamı belirler',
+    'мама': 'Anne anlamında, günlük ve yakın bir aile sözcüğüdür. Resmî veya nötr kullanımda мать da görülebilir; konuşmada мама daha doğaldır. Kime ait olduğunu belirtmek için iyelik biçimi kullanılır: моя мама'
+  };
+  function isNumericWord(w) { return NUMERIC_WORDS.has(ruLower(w.ru)) || /^[0-9]+([.,][0-9]+)?$/.test(w.ru); }
+  function wordGuideText(w) {
+    if (w.note) return w.note;
+    const exact = WORD_NOTES[ruLower(w.ru)];
+    if (exact) return exact;
+    const source = String(w.ru), meaning = String(w.tr);
+    if (/(ать|ять|еть|ить|ыть|уть|ти)$/i.test(source)) return `Bu bir fiildir: “${meaning}” anlamı taşır. Sözlükte mastar hâli verilmiştir; Rusçada fiil kişi ve zamana göre çekimlenir, Türkçe karşılığı da cümlede zaman ve kişiye göre biçim alır`;
+    if (/(ый|ий|ой|ая|яя|ое|ее|ые|ие)(,|$)/i.test(source)) return `Bir niteliği anlatır: “${meaning}”. Rusçada sıfat, bağlı olduğu ismin cinsiyetine, sayısına ve hâline göre değişir; Türkçede sıfat genellikle isimden önce gelir ve bu biçimde çekimlenmez`;
+    if (/(ly|ce|ca|ça|çe)$/i.test(meaning)) return `Genellikle eylemin nasıl yapıldığını veya derecesini anlatır (“${meaning}”). Cümlede çoğunlukla fiili niteler; tam kullanımını birlikte olduğu sözcüklerle değerlendir`;
+    return `Temel anlamı “${meaning}”dir. Rusçada bu sözcük çoğunlukla bu anlamda kullanılır; tam karşılık bağlama ve çevresindeki sözcüklere bağlıdır. Bir edatla kullanıldığında anlamı değişebilir`;
+  }
+  function wordGuideMarkup(w) { return isNumericWord(w) ? '' : `<div class="word-guide"><div class="word-guide-title">Kelime notu</div><div>${esc(wordGuideText(w))}</div></div>`; }
+  function pageLearned() {
+    const learned = allWords().filter(mastered);
+    $('#view').innerHTML = `<h3 class="sect">Öğrenildi</h3><div class="panel">${learned.length ? learned.map(w => `<div class="row learned-row"><div><b>${esc(w.ru)}</b><div class="small">${esc(w.tr)}${w.lat ? ' · [' + esc(w.lat) + ']' : ''}</div>${wordGuideMarkup(w)}</div><span class="small">5/5</span></div>`).join('') : '<div class="empty">Henüz öğrenilmiş kelime yok</div>'}</div>`;
+  }
   function tierMastered(t) { return t.words.filter(mastered).length; }
   function tierUnlocked(t) {
     if (t.custom || t.lvl === 1) return true;
     const prev = tiers().find(x => x.lvl === t.lvl - 1);
-    return prev ? tierMastered(prev) >= Math.max(1, Math.ceil(prev.words.length * 0.25)) : false;
+    return prev ? tierMastered(prev) >= prev.words.length : false;
   }
 
   /* ---------- başlık / stil ---------- */
@@ -82,6 +111,8 @@
     root.setProperty('--bg', s.bg || DEFAULT_SETTINGS.bg);
     root.setProperty('--panel', s.panel || DEFAULT_SETTINGS.panel);
     root.setProperty('--text', s.text || DEFAULT_SETTINGS.text);
+    root.setProperty('--glass-alpha', (Number(s.panelOpacity) || 82) / 100);
+    root.setProperty('--glass-blur', (Number(s.panelBlur ?? 6)) + 'px');
     if (s.radius) root.setProperty('--radius', s.radius + 'px');
     document.body.classList.toggle('has-bg-image', !!s.bgImage);
     document.body.style.backgroundImage = s.bgImage ? `url("${s.bgImage}")` : '';
@@ -89,7 +120,7 @@
   }
 
   /* ---------- rotalar ---------- */
-  const routes = { slovar: pageSlovar, stats: pageStats, profile: pageProfile, trainWord: pageTrainWord };
+  const routes = { slovar: pageSlovar, stats: pageStats, profile: pageProfile, learned: pageLearned, trainWord: pageTrainWord };
   function route() {
     const h = (location.hash || '#/slovar').replace(/^#\/?/, '');
     const [name, ...rest] = h.split('/');
@@ -156,6 +187,7 @@
       </div>
       <h3 class="sect">Kelime hazinen</h3>
       <div class="cards">${cards}</div>
+      <div class="row" style="margin-top:12px"><div><b>Öğrenildi</b><div class="small">Beş doğru cevapla öğrendiğin kelimeler ve notları</div></div><a class="btn ghost sm" href="#/learned">Aç →</a></div>
       <h3 class="sect">Bugünün planı</h3>
       <div class="panel pad">
         <div class="row" style="padding:0 0 10px;border:none">
@@ -237,7 +269,7 @@
       const key = 'w|' + w.ru;
       const m = S.mistakes[key] || { text: w.ru, answer: w.tr, count: 0 };
       m.count++; S.mistakes[key] = m;
-      $('#explain').innerHTML = `<span class="message bad">Yanlış — kelimenin ilerlemesi sıfırlandı. Doğrusu: ${esc(w.ru)} — ${esc(w.tr)}</span>`;
+      $('#explain').innerHTML = `<span class="message bad">Yanlış — kelimenin ilerlemesi sıfırlandı. Doğrusu: ${esc(w.ru)} — ${esc(w.tr)}</span>${wordGuideMarkup(w)}`;
     }
     const isMastered = st.ok >= 5;
     save();
@@ -312,6 +344,8 @@
           <div class="field"><label>Yazı rengi</label><input id="st_text" type="color" value="${esc(s.text || '#f4ecef')}" style="height:44px"></div>
           <div class="field"><label>Köşe yuvarlaklığı (px)</label><input id="st_radius" type="number" min="0" max="40" value="${esc(s.radius || 16)}"></div>
           <div class="field"><label>Günlük kelime planı</label><input id="st_goal" type="number" min="1" value="${esc(s.dailyGoal || 10)}"></div>
+          <div class="field"><label>Panel saydamlığı, %</label><input id="st_opacity" type="range" min="55" max="98" value="${esc(s.panelOpacity || 82)}" oninput="document.getElementById('st_opacity_value').textContent=this.value+'%'"><span class="small" id="st_opacity_value">${esc(s.panelOpacity || 82)}%</span></div>
+          <div class="field"><label>Arka plan bulanıklığı, px</label><input id="st_blur" type="range" min="0" max="16" value="${esc(s.panelBlur || 6)}"></div>
         </div>
         <div class="form-row">
           <div class="field"><label>Hazır temalar</label>
@@ -340,6 +374,7 @@
           <div class="field"><label>Rusça</label><input id="cw_ru" placeholder="örnek: дверь"></div>
           <div class="field"><label>Türkçe karşılığı</label><input id="cw_tr" placeholder="kapı"></div>
           <div class="field"><label>Okunuş</label><input id="cw_lat" placeholder="dver"></div>
+          <div class="field"><label>Kelime notu</label><textarea id="cw_note" placeholder="Anlamı ve kullanımı — isteğe bağlı"></textarea></div>
           <button class="btn" style="align-self:flex-end" onclick="addWord()">Ekle</button>
         </div>
         <div class="panel" style="border:none">${custom.length ? custom.map((w, i) => `<div class="row"><div><b>${esc(w.ru)}</b> <span class="small">${esc(w.tr)} · ${esc(w.lat || '')}</span></div>
@@ -363,6 +398,7 @@
       brand: g('st_brand'), title: g('st_title'), sub: g('st_sub'), kicker: g('st_kicker'),
       accent: g('st_accent'), bg: g('st_bg'), panel: g('st_panel'), text: g('st_text'),
       radius: parseInt(g('st_radius'), 10) || 16, dailyGoal: parseInt(g('st_goal'), 10) || 10,
+      panelOpacity: parseInt(g('st_opacity'), 10) || 82, panelBlur: g('st_blur') === '' ? 6 : Number(g('st_blur')),
       heroTitle: g('st_ht'), heroText: g('st_hx')
     });
     S.plan.goal = S.settings.dailyGoal;
@@ -387,10 +423,10 @@
     save(); applySettings(); pageProfile();
   }
   function addWord() {
-    const ru = $('#cw_ru').value.trim(), tr = $('#cw_tr').value.trim(), lat = $('#cw_lat').value.trim();
+    const ru = $('#cw_ru').value.trim(), tr = $('#cw_tr').value.trim(), lat = $('#cw_lat').value.trim(), note = $('#cw_note').value.trim();
     if (!ru || !tr) return alert('Kelime ve karşılığı gerekli');
     if (allWords().some(w => ruLower(w.ru) === ruLower(ru))) return alert('Bu kelime zaten var');
-    S.custom.push({ ru, tr, lat }); save(); pageProfile();
+    S.custom.push({ ru, tr, lat, note }); save(); pageProfile();
   }
   function delWord(i) { S.custom.splice(i, 1); save(); pageProfile(); }
   function exportData() {
